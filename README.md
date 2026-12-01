@@ -12,12 +12,13 @@ Both are vanilla 26.3. Everything custom is done with two datapacks, which are i
 
 ## Setup
 
-`docker-compose.yml` runs four containers:
+`docker-compose.yml` runs five containers:
 
 | Container | What it does |
 |---|---|
 | `mc-island`, `mc-border` | The servers, using [itzg/minecraft-server](https://github.com/itzg/docker-minecraft-server). It downloads the 26.3 jar and writes `server.properties` from the environment variables in the compose file. |
 | `mc-island-backup`, `mc-border-backup` | [itzg/mc-backup](https://github.com/itzg/docker-mc-backup). Once a day it turns off world saving over RCON, packs the world into a `.tar.gz` and turns saving back on. Backups older than 7 days are deleted. |
+| `mc-offsite-backup` | [rclone](https://rclone.org). Every 6 hours it copies new backups to an Oracle Object Storage bucket, and deletes copies there once they are older than 30 days. This way the backups survive even if the server disk is lost. |
 
 Why it's set up this way:
 

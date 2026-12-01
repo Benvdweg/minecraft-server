@@ -108,3 +108,29 @@ services:
     volumes:
       - ./data/border:/data:ro
       - ./backups/border:/backups
+
+  # ---------------------------------------------------------------
+  # Off-site copy: uploads the backups to Oracle Object Storage,
+  # so they survive if this server's disk is lost
+  # ---------------------------------------------------------------
+  offsite-backup:
+    image: rclone/rclone:latest
+    container_name: mc-offsite-backup
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          rclone copy /backups oci:minecraft-backups --exclude ".mc-backup-lock" -v
+          rclone delete oci:minecraft-backups --min-age 30d -v
+          sleep 21600
+        done
+    environment:
+      RCLONE_CONFIG_OCI_TYPE: s3                  # Object Storage speaks the S3 protocol
+      RCLONE_CONFIG_OCI_PROVIDER: Other
+      RCLONE_CONFIG_OCI_ENDPOINT: ${OCI_S3_ENDPOINT}
+      RCLONE_CONFIG_OCI_REGION: eu-paris-1
+      RCLONE_CONFIG_OCI_ACCESS_KEY_ID: ${OCI_ACCESS_KEY}
+      RCLONE_CONFIG_OCI_SECRET_ACCESS_KEY: ${OCI_SECRET_KEY}
+    volumes:
+      - ./backups:/backups:ro                     # read-only: this container only reads the backups
