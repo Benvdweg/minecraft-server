@@ -43,12 +43,6 @@ On the first start, a function waits until the chunks around 0,0 are loaded, bui
 When a player earns an advancement, everyone gets it and the border grows. It only grows once per advancement, no matter how many players have it.
 There's a small function for every advancement in `data/border/function/unlock/`. I generated those with a script from the advancement list in the server jar instead of writing 120 files by hand.
 
-## Things I ran into
-
-- Minecraft 26.3 no longer accepts `{"type": "minecraft:constant", "argument": -0.8}` as a density function. The server refused to start until I replaced it with just the number.
-- Game rules were renamed in 26.x. `spawnRadius` is now `respawn_radius`. You can find the new names with `rcon-cli help gamerule`.
-- My first `.gitignore` had `data/` in it, which also ignored the `data/` folder inside each datapack. It needs to be `/data/` so it only matches the folder at the root.
-
 ## Running it
 
 You need Docker with the Compose plugin. On Ubuntu you can install it with `curl -fsSL https://get.docker.com | sudo sh`.
@@ -96,9 +90,3 @@ docker compose start island
 ```
 
 If the world loads fine, delete `world.broken`.
-
-## To do
-
-- Copy backups to Oracle Object Storage. Right now they're on the same disk as the worlds.
-- Monitoring with Prometheus and Grafana.
-- Create the Oracle instance with Terraform, so the whole thing can be rebuilt from this repo.
