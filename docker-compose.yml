@@ -1,0 +1,110 @@
+# Minecraft server on Oracle Cloud (ARM, Ubuntu 24.04), run with Docker Compose.
+#
+# Two vanilla 26.3 worlds, each in its own container, each with its own backup container:
+#   island -> port 25565 (the default port, so players only need the IP)
+#   border -> port 25566 (players connect to <server-ip>:25566)
+#
+# Start everything:  docker compose up -d
+# Secrets, player names and RAM live in .env (which is not in git).
+
+services:
+
+  # ---------------------------------------------------------------
+  # Island world: endless ocean, one small starter island
+  # (made by the datapack in datapacks/island_survival)
+  # ---------------------------------------------------------------
+  island:
+    image: itzg/minecraft-server:java25   # 26.x needs Java 25; pinned so an update can't change it
+    container_name: mc-island
+    restart: unless-stopped               # comes back after a crash or reboot, unless I stopped it
+    tty: true                             # needed for `docker attach` (live server console)
+    stdin_open: true
+    ports:
+      - "25565:25565"                     # host port : container port
+    environment:
+      EULA: "TRUE"                        # accept Mojang's EULA, otherwise the server won't start
+      UID: "1001"                         # run as the host's ubuntu user, so I can still edit the files
+      GID: "1001"
+      TYPE: VANILLA
+      VERSION: "26.3"
+      LEVEL: world                        # world folder inside /data -> data/island/world
+      MEMORY: ${ISLAND_MEMORY:-6G}        # Java heap (-Xms and -Xmx)
+      TZ: Europe/Amsterdam
+      MOTD: "Island survival"
+      DIFFICULTY: easy                    # taken over from the original server.properties
+      ENFORCE_SECURE_PROFILE: "FALSE"     # allow chat from clients that don't sign messages
+      ENABLE_WHITELIST: "TRUE"            # only players in WHITELIST can join
+      WHITELIST: ${WHITELIST}
+      OPS: ${OPS}
+      RCON_PASSWORD: ${RCON_PASSWORD}     # RCON is used by the backup container; the port is not published
+    volumes:
+      - ./data/island:/data               # world, server.properties, logs live on the host
+
+  island-backup:
+    image: itzg/mc-backup:latest
+    container_name: mc-island-backup
+    restart: unless-stopped
+    depends_on:
+      island:
+        condition: service_healthy        # wait until the server is actually up
+    environment:
+      RCON_HOST: island                   # service name = hostname on Docker's internal network
+      RCON_PASSWORD: ${RCON_PASSWORD}
+      BACKUP_INTERVAL: 24h
+      INITIAL_DELAY: 2m
+      PRUNE_BACKUPS_DAYS: 7               # keep one week of backups
+      PAUSE_IF_NO_PLAYERS: "true"         # don't make identical backups of an empty server
+      TZ: Europe/Amsterdam
+    volumes:
+      - ./data/island:/data:ro            # read-only: a backup can never damage the world
+      - ./backups/island:/backups
+
+  # ---------------------------------------------------------------
+  # Border world: the world border grows with every advancement
+  # (made by the datapack in datapacks/shared_border)
+  # ---------------------------------------------------------------
+  border:
+    image: itzg/minecraft-server:java25
+    container_name: mc-border
+    restart: unless-stopped
+    tty: true
+    stdin_open: true
+    ports:
+      - "25566:25565"                     # outside 25566, inside the container still 25565
+    environment:
+      EULA: "TRUE"
+      UID: "1001"
+      GID: "1001"
+      TYPE: VANILLA
+      VERSION: "26.3"
+      LEVEL: world                        # -> data/border/world
+      MEMORY: ${BORDER_MEMORY:-6G}
+      TZ: Europe/Amsterdam
+      MOTD: "Border world"
+      DIFFICULTY: easy
+      ENFORCE_SECURE_PROFILE: "FALSE"
+      ENABLE_WHITELIST: "TRUE"
+      WHITELIST: ${WHITELIST}
+      OPS: ${OPS}
+      RCON_PASSWORD: ${RCON_PASSWORD}
+    volumes:
+      - ./data/border:/data
+
+  border-backup:
+    image: itzg/mc-backup:latest
+    container_name: mc-border-backup
+    restart: unless-stopped
+    depends_on:
+      border:
+        condition: service_healthy
+    environment:
+      RCON_HOST: border
+      RCON_PASSWORD: ${RCON_PASSWORD}
+      BACKUP_INTERVAL: 24h
+      INITIAL_DELAY: 2m
+      PRUNE_BACKUPS_DAYS: 7
+      PAUSE_IF_NO_PLAYERS: "true"
+      TZ: Europe/Amsterdam
+    volumes:
+      - ./data/border:/data:ro
+      - ./backups/border:/backups

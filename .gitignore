@@ -1,0 +1,10 @@
+# Secrets
+.env
+
+# Worlds and backups live on the server, not in git
+/data/
+/backups/
+
+# Never commit SSH keys
+*.key
+*.pem
